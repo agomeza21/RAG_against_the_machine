@@ -19,6 +19,5 @@ data/processed/
 data/output/
 data/raw/
 
-# Scripts and tests
+# Scripts
 scratch/
-tests/
