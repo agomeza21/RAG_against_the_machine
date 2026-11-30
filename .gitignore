@@ -18,3 +18,7 @@ __pycache__/
 data/processed/
 data/output/
 data/raw/
+
+# Scripts and tests
+scratch/
+tests/

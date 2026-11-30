@@ -1,2 +1,2 @@
 [flake8]
-exclude = .git,__pycache__,.venv,data
+exclude = .git,__pycache__,.venv,data,scratch

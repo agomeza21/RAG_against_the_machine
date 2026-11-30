@@ -1,0 +1,233 @@
+import re
+from src.models import Chunk
+
+
+def _parse_lines(text: str) -> list[tuple[int, int, str, int | None]]:
+    lines = text.splitlines(keepends=True)
+    current_offset = 0
+    in_code_block = False
+    result = []
+
+    for line in lines:
+        start = current_offset
+        end = current_offset + len(line)
+
+        if line.lstrip().startswith("```"):
+            in_code_block = not in_code_block
+
+        title_level = None
+        if not in_code_block:
+            coincidence = re.match(r"^(#{1,6}) ", line)
+            if coincidence:
+                title_level = len(coincidence.group(1))
+
+        result.append((start, end, line, title_level))
+        current_offset = end
+    return result
+
+
+def _group_into_paragraphs(parsed_lines: list[tuple[int, int, str, int | None]]
+                           ) -> list[list[tuple[int, int, str, int | None]]]:
+    paragraphs = []
+    current_paragraph = []
+    saw_blank_line = False
+
+    for line in parsed_lines:
+        line_text = line[2]
+        is_blank = line_text.strip() == ""
+
+        if is_blank:
+            saw_blank_line = True
+            current_paragraph.append(line)
+        else:
+            if saw_blank_line and current_paragraph:
+                paragraphs.append(current_paragraph)
+                current_paragraph = []
+                saw_blank_line = False
+            current_paragraph.append(line)
+
+    if current_paragraph:
+        paragraphs.append(current_paragraph)
+
+    return paragraphs
+
+
+def _chunk_by_lines(parsed_lines: list[tuple[int, int, str, int | None]],
+                    text: str, file_path: str, max_size: int) -> list[Chunk]:
+    chunks: list[Chunk] = []
+
+    chunk_start: int | None = None
+    chunk_end: int | None = None
+
+    for line in parsed_lines:
+        line_start = line[0]
+        line_end = line[1]
+        line_length = line_end - line_start
+
+        if line_length > max_size:
+            if chunk_start is not None and chunk_end is not None:
+                chunks.append(
+                    Chunk(
+                        file_path=file_path,
+                        first_character_index=chunk_start,
+                        last_character_index=chunk_end,
+                        text=text[chunk_start:chunk_end],
+                    )
+                )
+                chunk_start = None
+                chunk_end = None
+
+            for cut_start in range(line_start, line_end, max_size):
+                cut_end = min(cut_start + max_size, line_end)
+                chunks.append(
+                    Chunk(
+                        file_path=file_path,
+                        first_character_index=cut_start,
+                        last_character_index=cut_end,
+                        text=text[cut_start:cut_end],
+                    )
+                )
+            continue
+
+        if chunk_start is None or chunk_end is None:
+            chunk_start = line_start
+            chunk_end = line_end
+        elif line_end - chunk_start <= max_size:
+            chunk_end = line_end
+        else:
+            chunks.append(
+                Chunk(
+                    file_path=file_path,
+                    first_character_index=chunk_start,
+                    last_character_index=chunk_end,
+                    text=text[chunk_start:chunk_end],
+                )
+            )
+            chunk_start = line_start
+            chunk_end = line_end
+
+    if chunk_start is not None and chunk_end is not None:
+        chunks.append(
+            Chunk(
+                file_path=file_path,
+                first_character_index=chunk_start,
+                last_character_index=chunk_end,
+                text=text[chunk_start:chunk_end],
+            )
+        )
+
+    return chunks
+
+
+def _chunk_by_paragraphs(parsed_lines: list[tuple[int, int, str, int | None]],
+                         text: str, file_path: str, max_size: int
+                         ) -> list[Chunk]:
+    paragraphs = _group_into_paragraphs(parsed_lines)
+    chunks: list[Chunk] = []
+
+    chunk_start: int | None = None
+    chunk_end: int | None = None
+
+    for paragraph_lines in paragraphs:
+        paragraph_start = paragraph_lines[0][0]
+        paragraph_end = paragraph_lines[-1][1]
+        paragraph_length = paragraph_end - paragraph_start
+
+        if paragraph_length > max_size:
+            if chunk_start is not None and chunk_end is not None:
+                chunks.append(
+                    Chunk(
+                        file_path=file_path,
+                        first_character_index=chunk_start,
+                        last_character_index=chunk_end,
+                        text=text[chunk_start:chunk_end]
+                    )
+                )
+                chunk_start = None
+                chunk_end = None
+            chunks.extend(_chunk_by_lines(paragraph_lines, text, file_path,
+                                          max_size))
+            continue
+
+        if chunk_start is None or chunk_end is None:
+            chunk_start = paragraph_start
+            chunk_end = paragraph_end
+        elif paragraph_end - chunk_start <= max_size:
+            chunk_end = paragraph_end
+        else:
+            chunks.append(
+                Chunk(
+                    file_path=file_path,
+                    first_character_index=chunk_start,
+                    last_character_index=chunk_end,
+                    text=text[chunk_start:chunk_end],
+                )
+            )
+            chunk_start = paragraph_start
+            chunk_end = paragraph_end
+
+    if chunk_start is not None and chunk_end is not None:
+        chunks.append(
+            Chunk(
+                file_path=file_path,
+                first_character_index=chunk_start,
+                last_character_index=chunk_end,
+                text=text[chunk_start:chunk_end],
+            )
+        )
+
+    return chunks
+
+
+def _chunk_by_headings(parsed_lines: list[tuple[int, int, str, int | None]],
+                       text: str, file_path: str, max_size: int,
+                       min_heading_level: int = 1) -> list[Chunk]:
+    if not parsed_lines:
+        return []
+
+    start = parsed_lines[0][0]
+    end = parsed_lines[-1][1]
+    length = end - start
+
+    if length <= max_size:
+        return [
+            Chunk(
+                file_path=file_path,
+                first_character_index=start,
+                last_character_index=end,
+                text=text[start:end],
+            )
+        ]
+
+    levels: list[int] = []
+    for line in parsed_lines:
+        if line[3] is not None and line[3] >= min_heading_level:
+            levels.append(line[3])
+
+    if levels:
+        target_level = min(levels)
+        sections: list[list[tuple[int, int, str, int | None]]] = []
+        current_section: list[tuple[int, int, str, int | None]] = []
+
+        for line in parsed_lines:
+            if line[3] == target_level and current_section:
+                sections.append(current_section)
+                current_section = []
+            current_section.append(line)
+
+        if current_section:
+            sections.append(current_section)
+
+        chunks = []
+        for section in sections:
+            chunks.extend(_chunk_by_headings(section, text, file_path,
+                                             max_size, target_level + 1))
+        return chunks
+    return _chunk_by_paragraphs(parsed_lines, text, file_path, max_size)
+
+
+def chunk_markdown(text: str, file_path: str, max_size: int) -> list[Chunk]:
+    if not text:
+        return []
+    parsed_lines = _parse_lines(text)
+    return _chunk_by_headings(parsed_lines, text, file_path, max_size)

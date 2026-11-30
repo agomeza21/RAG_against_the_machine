@@ -18,7 +18,7 @@ dev = [
 ]
 
 [tool.mypy]
-exclude = ['^\.venv/', '^data/']
+exclude = ['^\.venv/', '^data/', '^scratch/']
 
 [[tool.mypy.overrides]]
 module = ["fire.*"]
