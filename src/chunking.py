@@ -227,6 +227,8 @@ def _chunk_by_headings(parsed_lines: list[tuple[int, int, str, int | None]],
 
 
 def chunk_markdown(text: str, file_path: str, max_size: int) -> list[Chunk]:
+    if max_size <= 0:
+        raise ValueError(f"max_size must be positive, got {max_size}")
     if not text:
         return []
     parsed_lines = _parse_lines(text)
