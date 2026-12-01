@@ -1,0 +1,82 @@
+import math
+import pickle
+from pathlib import Path
+from src.models import Chunk
+from collections import Counter
+from src.tokenizer import tokenize
+
+
+class BM25Index:
+    def __init__(self, k1: float = 1.5, b: float = 0.75) -> None:
+        self.k1 = k1
+        self.b = b
+        self.chunks: list[Chunk] = []
+        self.N: int = 0
+        self.chunk_lengths: list[int] = []
+        self.avgdl: float = 0.0
+        self.inverted_index: dict[str, dict[int, int]] = {}
+
+    def build(self, chunks: list[Chunk]) -> None:
+        self.chunks = chunks
+        self.N = len(chunks)
+        self.chunk_lengths = []
+        self.inverted_index = {}
+
+        for chunk_id, chunk in enumerate(chunks):
+            tokens = tokenize(chunk.text)
+            self.chunk_lengths.append(len(tokens))
+            counts = Counter(tokens)
+            for token, freq in counts.items():
+                self.inverted_index.setdefault(token, {})[chunk_id] = freq
+
+        if self.N > 0:
+            self.avgdl = sum(self.chunk_lengths) / self.N
+        else:
+            self.avgdl = 0.0
+
+    def search(self, query: str, k: int = 5) -> list[Chunk]:
+        if k <= 0 or self.N == 0 or self.avgdl == 0:
+            return []
+
+        query_tokens = tokenize(query)
+        if not query_tokens:
+            return []
+
+        scores: dict[int, float] = {}
+        for token in query_tokens:
+            if token not in self.inverted_index:
+                continue
+            postings = self.inverted_index[token]
+            df = len(postings)
+            idf = math.log(1 + (self.N - df + 0.5) / (df + 0.5))
+
+            for chunk_id, tf in postings.items():
+                chunk_len = self.chunk_lengths[chunk_id]
+                numerator = tf * (self.k1 + 1)
+                denominator = tf + self.k1 * (
+                    1 - self.b + self.b * (chunk_len / self.avgdl))
+                score = idf * (numerator / denominator)
+                scores[chunk_id] = scores.get(chunk_id, 0.0) + score
+
+        ranked_ids = sorted(scores, key=scores.__getitem__, reverse=True)
+
+        results: list[Chunk] = []
+        for chunk_id in ranked_ids[:k]:
+            results.append(self.chunks[chunk_id])
+
+        return results
+
+    def save(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "wb") as f:
+            pickle.dump(self, f)
+
+    @classmethod
+    def load(cls, path: Path) -> "BM25Index":
+        with open(path, "rb") as f:
+            data = pickle.load(f)
+
+        if not isinstance(data, cls):
+            raise ValueError("Invalid index file")
+
+        return data
