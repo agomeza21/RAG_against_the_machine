@@ -1,0 +1,9 @@
+# Configuring vLLM OpenAIServingChat
+To enable prefix caching, set `enable_prefix_caching=True` in AsyncLLMEngine.
+
+Common parameters:
+- max_model_len: 4096
+- tensor_parallel_size: 2
+- HTTPServer2 & gRPC_endpoint_v1
+
+Special chars: café, ñandú, 😀, @decorator, __init__, a_b_c!
