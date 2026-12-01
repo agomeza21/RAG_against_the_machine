@@ -8,7 +8,7 @@ from src.models import Chunk
 
 FILE_PATH = "data/raw/vllm-0.10.1/docs/example.md"
 REPO_ROOT = Path(__file__).resolve().parent.parent
-FIXTURE = REPO_ROOT / "tests" / "test_chunking.md"
+FIXTURE = REPO_ROOT / "tests" / "sample_md_chunking.md"
 CORPUS = REPO_ROOT / "data" / "raw" / "vllm-0.10.1"
 
 
