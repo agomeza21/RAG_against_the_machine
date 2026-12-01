@@ -290,3 +290,9 @@ def chunk_python(text: str, file_path: str, max_size: int) -> list[Chunk]:
 
     blocks = _group_into_python_blocks(parsed_lines, tree)
     return _chunk_by_blocks(blocks, text, file_path, max_size)
+
+
+def chunk_file(text: str, file_path: str, max_size: int) -> list[Chunk]:
+    if file_path.endswith(".py"):
+        return chunk_python(text, file_path, max_size)
+    return chunk_markdown(text, file_path, max_size)
