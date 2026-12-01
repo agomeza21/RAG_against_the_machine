@@ -1,4 +1,5 @@
 import re
+import ast
 from src.models import Chunk
 
 
@@ -119,21 +120,19 @@ def _chunk_by_lines(parsed_lines: list[tuple[int, int, str, int | None]],
     return chunks
 
 
-def _chunk_by_paragraphs(parsed_lines: list[tuple[int, int, str, int | None]],
-                         text: str, file_path: str, max_size: int
-                         ) -> list[Chunk]:
-    paragraphs = _group_into_paragraphs(parsed_lines)
+def _chunk_by_blocks(blocks: list[list[tuple[int, int, str, int | None]]],
+                     text: str, file_path: str, max_size: int) -> list[Chunk]:
     chunks: list[Chunk] = []
 
     chunk_start: int | None = None
     chunk_end: int | None = None
 
-    for paragraph_lines in paragraphs:
-        paragraph_start = paragraph_lines[0][0]
-        paragraph_end = paragraph_lines[-1][1]
-        paragraph_length = paragraph_end - paragraph_start
+    for block_lines in blocks:
+        block_start = block_lines[0][0]
+        block_end = block_lines[-1][1]
+        block_length = block_end - block_start
 
-        if paragraph_length > max_size:
+        if block_length > max_size:
             if chunk_start is not None and chunk_end is not None:
                 chunks.append(
                     Chunk(
@@ -145,15 +144,15 @@ def _chunk_by_paragraphs(parsed_lines: list[tuple[int, int, str, int | None]],
                 )
                 chunk_start = None
                 chunk_end = None
-            chunks.extend(_chunk_by_lines(paragraph_lines, text, file_path,
+            chunks.extend(_chunk_by_lines(block_lines, text, file_path,
                                           max_size))
             continue
 
         if chunk_start is None or chunk_end is None:
-            chunk_start = paragraph_start
-            chunk_end = paragraph_end
-        elif paragraph_end - chunk_start <= max_size:
-            chunk_end = paragraph_end
+            chunk_start = block_start
+            chunk_end = block_end
+        elif block_end - chunk_start <= max_size:
+            chunk_end = block_end
         else:
             chunks.append(
                 Chunk(
@@ -163,8 +162,8 @@ def _chunk_by_paragraphs(parsed_lines: list[tuple[int, int, str, int | None]],
                     text=text[chunk_start:chunk_end],
                 )
             )
-            chunk_start = paragraph_start
-            chunk_end = paragraph_end
+            chunk_start = block_start
+            chunk_end = block_end
 
     if chunk_start is not None and chunk_end is not None:
         chunks.append(
@@ -177,6 +176,13 @@ def _chunk_by_paragraphs(parsed_lines: list[tuple[int, int, str, int | None]],
         )
 
     return chunks
+
+
+def _chunk_by_paragraphs(parsed_lines: list[tuple[int, int, str, int | None]],
+                         text: str, file_path: str, max_size: int
+                         ) -> list[Chunk]:
+    paragraphs = _group_into_paragraphs(parsed_lines)
+    return _chunk_by_blocks(paragraphs, text, file_path, max_size)
 
 
 def _chunk_by_headings(parsed_lines: list[tuple[int, int, str, int | None]],
@@ -233,3 +239,54 @@ def chunk_markdown(text: str, file_path: str, max_size: int) -> list[Chunk]:
         return []
     parsed_lines = _parse_lines(text)
     return _chunk_by_headings(parsed_lines, text, file_path, max_size)
+
+
+def _group_into_python_blocks(
+        parsed_lines: list[tuple[int, int, str, int | None]],
+        tree: ast.Module
+        ) -> list[list[tuple[int, int, str, int | None]]]:
+    if not parsed_lines:
+        return []
+
+    if not tree.body:
+        return [parsed_lines]
+
+    cut_index = []
+    for node in tree.body:
+        if hasattr(node, "decorator_list") and node.decorator_list:
+            initial_index = node.decorator_list[0].lineno - 1
+        else:
+            initial_index = node.lineno - 1
+
+        while (initial_index > 0 and
+               parsed_lines[initial_index - 1][2].lstrip().startswith("#")):
+            initial_index -= 1
+        cut_index.append(initial_index)
+
+    cut_index[0] = 0
+    blocks = []
+    for i in range(len(cut_index)):
+        start = cut_index[i]
+        if i + 1 < len(cut_index):
+            end = cut_index[i + 1]
+        else:
+            end = len(parsed_lines)
+        blocks.append(parsed_lines[start:end])
+    return blocks
+
+
+def chunk_python(text: str, file_path: str, max_size: int) -> list[Chunk]:
+    if max_size <= 0:
+        raise ValueError(f"max_size must be positive, got {max_size}")
+    if not text:
+        return []
+
+    parsed_lines = _parse_lines(text)
+
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return _chunk_by_paragraphs(parsed_lines, text, file_path, max_size)
+
+    blocks = _group_into_python_blocks(parsed_lines, tree)
+    return _chunk_by_blocks(blocks, text, file_path, max_size)
