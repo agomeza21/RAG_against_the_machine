@@ -36,17 +36,17 @@ def test_lowercasing_and_punctuation_removal() -> None:
     """Words are lowercased and separated by non-alphanumeric characters."""
     text = "How to configure the OpenAI server?"
     assert tokenize(text) == [
-        "how", "to", "configure", "the", "open", "ai", "server"
+        "how", "to", "configure", "the", "open", "ai", "server", "openai"
     ]
 
 
 def test_splits_camel_case_and_acronyms() -> None:
-    """camelCase and PascalCase with acronyms are split into subwords."""
-    assert tokenize("maxModelLen") == ["max", "model", "len"]
+    """camelCase and PascalCase emit subwords and the full lowercase token."""
+    assert tokenize("maxModelLen") == ["max", "model", "len", "maxmodellen"]
     assert tokenize("OpenAIServingChat") == [
-        "open", "ai", "serving", "chat"
+        "open", "ai", "serving", "chat", "openaiservingchat"
     ]
-    assert tokenize("HTTPServer2") == ["http", "server2"]
+    assert tokenize("HTTPServer2") == ["http", "server2", "httpserver2"]
 
 
 def test_splits_snake_case_and_keeps_full_identifier() -> None:
@@ -58,12 +58,12 @@ def test_splits_snake_case_and_keeps_full_identifier() -> None:
 
 
 def test_mixed_code_and_natural_language() -> None:
-    """Mixed sentences keep words, split identifiers, and full snake_case."""
+    """Mixed sentences keep words, split identifiers, and full tokens."""
     text = "Set max_model_len in AsyncLLMEngine."
     tokens = tokenize(text)
     assert tokens == [
         "set", "max", "model", "len", "in", "async", "llm", "engine",
-        "max_model_len",
+        "max_model_len", "asyncllmengine",
     ]
 
 
@@ -88,10 +88,10 @@ def test_fixture_file() -> None:
     tokens = tokenize(text)
     assert_valid_tokens(tokens)
     for expected in [
-        "open", "ai", "serving", "chat",
+        "open", "ai", "serving", "chat", "openaiservingchat",
         "enable_prefix_caching", "enable", "prefix", "caching",
-        "async", "llm", "engine",
-        "max_model_len", "4096", "http", "server2", "__init__",
+        "async", "llm", "engine", "asyncllmengine",
+        "max_model_len", "4096", "http", "server2", "httpserver2", "__init__",
     ]:
         assert expected in tokens
 
