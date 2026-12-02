@@ -22,7 +22,7 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
 
     files: list[Path] = []
     for p in raw_path.rglob("*"):
-        if p.is_file() and p.suffix in {".md", ".py"}:
+        if p.is_file() and p.suffix in {".md", ".py", ".txt"}:
             files.append(p)
     files.sort()
 

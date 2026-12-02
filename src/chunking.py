@@ -292,7 +292,18 @@ def chunk_python(text: str, file_path: str, max_size: int) -> list[Chunk]:
     return _chunk_by_blocks(blocks, text, file_path, max_size)
 
 
+def chunk_text(text: str, file_path: str, max_size: int) -> list[Chunk]:
+    if max_size <= 0:
+        raise ValueError(f"max_size must be positive, got {max_size}")
+    if not text:
+        return []
+    parsed_lines = _parse_lines(text)
+    return _chunk_by_paragraphs(parsed_lines, text, file_path, max_size)
+
+
 def chunk_file(text: str, file_path: str, max_size: int) -> list[Chunk]:
     if file_path.endswith(".py"):
         return chunk_python(text, file_path, max_size)
-    return chunk_markdown(text, file_path, max_size)
+    if file_path.endswith(".md"):
+        return chunk_markdown(text, file_path, max_size)
+    return chunk_text(text, file_path, max_size)
