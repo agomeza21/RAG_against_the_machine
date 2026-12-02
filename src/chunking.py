@@ -2,6 +2,7 @@ import re
 import ast
 from src.models import Chunk
 from typing import NamedTuple
+from collections.abc import Callable
 
 
 class ParsedLine(NamedTuple):
@@ -119,7 +120,11 @@ def _chunk_by_lines(parsed_lines: list[ParsedLine], text: str,
 
 
 def _chunk_by_blocks(blocks: list[list[ParsedLine]], text: str,
-                     file_path: str, max_size: int) -> list[Chunk]:
+                     file_path: str, max_size: int,
+                     split_oversized: Callable[
+                         [list[ParsedLine], str, str, int], list[Chunk]
+                     ] = _chunk_by_lines) -> list[Chunk]:
+
     chunks: list[Chunk] = []
 
     chunk_start: int | None = None
@@ -137,7 +142,7 @@ def _chunk_by_blocks(blocks: list[list[ParsedLine]], text: str,
                 )
                 chunk_start = None
                 chunk_end = None
-            chunks.extend(_chunk_by_lines(block_lines, text, file_path,
+            chunks.extend(split_oversized(block_lines, text, file_path,
                                           max_size))
             continue
 
@@ -260,6 +265,46 @@ def _group_into_python_blocks(
     return blocks
 
 
+def _split_oversized_python_block(block_lines: list[ParsedLine], text: str,
+                                  file_path: str, max_size: int
+                                  ) -> list[Chunk]:
+    block_text = text[block_lines[0].start:block_lines[-1].end]
+    try:
+        sub_tree = ast.parse(block_text)
+    except SyntaxError:
+        return _chunk_by_lines(block_lines, text, file_path, max_size)
+
+    if len(sub_tree.body) == 1 and isinstance(sub_tree.body[0], ast.ClassDef):
+        class_node = sub_tree.body[0]
+        if class_node.body:
+            cut_index: list[int] = [0]
+            for member in class_node.body:
+                if hasattr(member, "decorator_list") and member.decorator_list:
+                    idx = member.decorator_list[0].lineno - 1
+                else:
+                    idx = member.lineno - 1
+
+                while (idx > 0 and
+                       block_lines[idx - 1].text.lstrip().startswith("#")):
+                    idx -= 1
+
+                if idx > cut_index[-1]:
+                    cut_index.append(idx)
+
+            if len(cut_index) > 1:
+                sub_blocks: list[list[ParsedLine]] = []
+                for i in range(len(cut_index)):
+                    s = cut_index[i]
+                    if i + 1 < len(cut_index):
+                        e = cut_index[i + 1]
+                    else:
+                        e = len(block_lines)
+                    sub_blocks.append(block_lines[s:e])
+                return _chunk_by_blocks(sub_blocks, text, file_path, max_size)
+
+    return _chunk_by_lines(block_lines, text, file_path, max_size)
+
+
 def chunk_python(text: str, file_path: str, max_size: int) -> list[Chunk]:
     if max_size <= 0:
         raise ValueError(f"max_size must be positive, got {max_size}")
@@ -274,7 +319,8 @@ def chunk_python(text: str, file_path: str, max_size: int) -> list[Chunk]:
         return _chunk_by_paragraphs(parsed_lines, text, file_path, max_size)
 
     blocks = _group_into_python_blocks(parsed_lines, tree)
-    return _chunk_by_blocks(blocks, text, file_path, max_size)
+    return _chunk_by_blocks(blocks, text, file_path, max_size,
+                            _split_oversized_python_block)
 
 
 def chunk_text(text: str, file_path: str, max_size: int) -> list[Chunk]:

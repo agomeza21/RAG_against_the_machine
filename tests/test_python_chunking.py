@@ -267,6 +267,39 @@ def test_oversized_function_falls_back_to_line_splitting() -> None:
     assert len(chunks) > 1
 
 
+def test_docstring_only_file_is_single_chunk() -> None:
+    """A Python file containing only a module docstring stays intact."""
+    code = '"""Module docstring explaining the package."""\n'
+    chunks = chunk_python(code, FILE_PATH, 2000)
+    assert len(chunks) == 1
+    assert chunks[0].text == code
+    assert_valid_chunks(code, chunks, 2000)
+
+
+def test_oversized_class_splits_at_method_boundaries() -> None:
+    """A class larger than max_size splits between its methods."""
+    code = (
+        "# Engine wrapper\n"
+        "class Engine:\n"
+        "    def start(self):\n"
+        "        x = 1\n"
+        "        return x\n"
+        "\n"
+        "    # Stops the engine\n"
+        "    def stop(self):\n"
+        "        y = 2\n"
+        "        return y\n"
+    )
+    chunks = chunk_python(code, FILE_PATH, 95)
+    assert_valid_chunks(code, chunks, 95)
+    assert len(chunks) == 2
+    assert "# Engine wrapper\nclass Engine:" in chunks[0].text
+    assert "def start(self):" in chunks[0].text
+    assert "def stop(self):" not in chunks[0].text
+    assert chunks[1].text.lstrip().startswith("# Stops the engine\n")
+    assert "def stop(self):" in chunks[1].text
+
+
 def test_long_single_line_is_hard_cut() -> None:
     """A single line longer than max_size is cut in max_size pieces."""
     code = "s = '" + "x" * 250 + "'\n"
