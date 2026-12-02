@@ -118,10 +118,27 @@ def test_falls_back_to_lower_level_headings() -> None:
     )
     chunks = chunk_markdown(text, FILE_PATH, 60)
     assert_valid_chunks(text, chunks, 60)
-    assert len(chunks) == 3
+    assert len(chunks) == 2
     assert chunks[0].text.startswith("# Doc")
-    assert chunks[1].text.startswith("## One")
-    assert chunks[2].text.startswith("## Two")
+    assert "## One" in chunks[0].text
+    assert chunks[1].text.startswith("## Two")
+
+
+def test_merges_small_consecutive_sibling_sections() -> None:
+    """Tiny sibling sections are packed together up to max_size."""
+    text = (
+        "# S1\nhi\n"
+        "# S2\nhi\n"
+        "# S3\nhi\n"
+        "# S4\nhi\n"
+        "# S5\nhi\n"
+        "# S6\nhi\n"
+    )
+    chunks = chunk_markdown(text, FILE_PATH, 30)
+    assert_valid_chunks(text, chunks, 30)
+    assert len(chunks) == 2
+    assert len(chunks[0].text) == 24
+    assert len(chunks[1].text) == 24
 
 
 def test_preamble_before_first_heading_is_kept() -> None:

@@ -116,10 +116,10 @@ def test_invalid_max_size_raises_value_error(max_size: int) -> None:
 def test_hash_lines_are_not_headings() -> None:
     """chunk_text never splits at '# ' lines; chunk_markdown does."""
     text = "# one\nA=1\n# two\nB=2\n# three\nC=3\n"
-    as_text = chunk_text(text, FILE_PATH, 20)
-    as_markdown = chunk_markdown(text, FILE_PATH, 20)
-    assert_valid_chunks(text, as_text, 20)
-    assert_valid_chunks(text, as_markdown, 20)
+    as_text = chunk_text(text, FILE_PATH, 19)
+    as_markdown = chunk_markdown(text, FILE_PATH, 19)
+    assert_valid_chunks(text, as_text, 19)
+    assert_valid_chunks(text, as_markdown, 19)
     assert len(as_text) == 2
     assert len(as_markdown) == 3
 
@@ -158,8 +158,8 @@ def test_chunk_file_picks_the_right_chunker(file_path: str,
 def test_txt_and_md_are_chunked_differently() -> None:
     """The same text gives different chunks as .txt and as .md."""
     text = "# one\nA=1\n# two\nB=2\n# three\nC=3\n"
-    as_txt = chunk_file(text, "data/raw/vllm-0.10.1/a.txt", 20)
-    as_md = chunk_file(text, "data/raw/vllm-0.10.1/a.md", 20)
+    as_txt = chunk_file(text, "data/raw/vllm-0.10.1/a.txt", 19)
+    as_md = chunk_file(text, "data/raw/vllm-0.10.1/a.md", 19)
     assert len(as_txt) == 2
     assert len(as_md) == 3
 

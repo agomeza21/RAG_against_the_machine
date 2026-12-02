@@ -195,9 +195,20 @@ def _chunk_by_headings(parsed_lines: list[ParsedLine], text: str,
         if current_section:
             sections.append(current_section)
 
-        chunks = []
+        chunks: list[Chunk] = []
+        pending: list[ParsedLine] = []
         for section in sections:
-            chunks.extend(_chunk_by_headings(section, text, file_path,
+            if not pending:
+                pending = list(section)
+            elif section[-1].end - pending[0].start <= max_size:
+                pending.extend(section)
+            else:
+                chunks.extend(_chunk_by_headings(pending, text, file_path,
+                                                 max_size, target_level + 1))
+                pending = list(section)
+
+        if pending:
+            chunks.extend(_chunk_by_headings(pending, text, file_path,
                                              max_size, target_level + 1))
         return chunks
     return _chunk_by_paragraphs(parsed_lines, text, file_path, max_size)
