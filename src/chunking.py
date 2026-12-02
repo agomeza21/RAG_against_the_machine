@@ -4,7 +4,17 @@ from src.models import Chunk
 
 
 def _parse_lines(text: str) -> list[tuple[int, int, str, int | None]]:
-    lines = text.splitlines(keepends=True)
+    if not text:
+        return []
+
+    lines = []
+    for line in text.split("\n"):
+        lines.append(line + "\n")
+    if lines[-1] == "\n":
+        lines.pop()
+    else:
+        lines[-1] = lines[-1][:-1]
+
     current_offset = 0
     in_code_block = False
     result = []

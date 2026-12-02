@@ -308,6 +308,23 @@ def test_offsets_are_characters_not_bytes() -> None:
     assert_valid_chunks(code, chunks, 30)
 
 
+def test_form_feed_character_does_not_misalign_ast_lines() -> None:
+    """Form feed (\\x0c) is not treated as a line break, matching ast."""
+    code = (
+        "s = 'before\x0cafter'\n"
+        "\n"
+        "def target():\n"
+        "    return s\n"
+    )
+    blocks = get_blocks_text(code)
+    assert len(blocks) == 2
+    assert blocks[0] == "s = 'before\x0cafter'\n\n"
+    assert blocks[1] == "def target():\n    return s\n"
+
+    chunks = chunk_python(code, FILE_PATH, max_size=30)
+    assert_valid_chunks(code, chunks, max_size=30)
+
+
 # ---------------------------------------------------------------------------
 # Broad sweeps: fixture file, random Python code, and the real corpus
 # ---------------------------------------------------------------------------
