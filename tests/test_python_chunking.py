@@ -72,7 +72,8 @@ def test_only_comments_and_whitespace_returns_single_block() -> None:
     "def no_trailing_newline():\n    pass",
 ])
 def test_blocks_reconstruct_exact_parsed_lines(code: str) -> None:
-    """Flattening all blocks must equal parsed_lines without gaps or overlaps."""
+    """Flattening all blocks must equal parsed_lines without gaps or
+    overlaps."""
     parsed_lines = _parse_lines(code)
     blocks = _group_into_python_blocks(parsed_lines, ast.parse(code))
     reconstructed = [line for block in blocks for line in block]
@@ -80,7 +81,8 @@ def test_blocks_reconstruct_exact_parsed_lines(code: str) -> None:
 
 
 def test_decorator_and_attached_comment_stay_with_function() -> None:
-    """Decorators and immediately preceding comments belong to their function."""
+    """Decorators and immediately preceding comments belong to their
+    function."""
     code = (
         "import os\n"
         "\n"
@@ -106,7 +108,8 @@ def test_decorator_and_attached_comment_stay_with_function() -> None:
 
 
 def test_multiple_decorators_and_multiline_comments() -> None:
-    """Multiple stacked decorators and multi-line comment headers stay together."""
+    """Multiple stacked decorators and multi-line comment headers stay
+    together."""
     code = (
         "# Line 1 comment\n"
         "# Line 2 comment\n"
@@ -122,7 +125,8 @@ def test_multiple_decorators_and_multiline_comments() -> None:
 
 
 def test_comment_separated_by_blank_line_stays_with_previous_block() -> None:
-    """A blank line stops upward comment scanning, keeping the comment above."""
+    """A blank line stops upward comment scanning, keeping the comment
+    above."""
     code = (
         "def first():\n"
         "    pass\n"
@@ -188,7 +192,8 @@ def test_code_one_char_over_max_size_is_split() -> None:
     assert_valid_chunks(code, chunks, 50)
 
 
-@pytest.mark.parametrize("code", ["\n", "\n\n\n", "   ", " \n \n", "# comment\n"])
+@pytest.mark.parametrize("code", ["\n", "\n\n\n", "   ", " \n \n",
+                                  "# comment\n"])
 def test_whitespace_and_comment_only_code(code: str) -> None:
     """Files without AST statements do not crash and keep the invariants."""
     assert_valid_chunks(code, chunk_python(code, FILE_PATH, 2000), 2000)
@@ -228,7 +233,8 @@ def test_packs_small_functions_together_up_to_max_size() -> None:
 
 
 def test_oversized_function_falls_back_to_line_splitting() -> None:
-    """A function larger than max_size is split by lines without losing text."""
+    """A function larger than max_size is split by lines without losing
+    text."""
     code = (
         "def big():\n"
         "    a = 1\n"

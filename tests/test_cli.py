@@ -36,7 +36,7 @@ def test_chunk_file_routes_by_extension() -> None:
 def test_index_and_search_end_to_end(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """index builds the file and search prints formatted file [start:end] lines."""
+    """index builds the file and search prints file [start:end] lines."""
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
     (raw_dir / "guide.md").write_text(
@@ -45,8 +45,8 @@ def test_index_and_search_end_to_end(
     (raw_dir / "lora.py").write_text(
         "def enable_lora():\n    return True\n", encoding="utf-8"
     )
-    (raw_dir / "ignored.txt").write_text(
-        "OpenAI server ignored plain text.\n", encoding="utf-8"
+    (raw_dir / "ignored.json").write_text(
+        '{"note": "OpenAI server ignored"}\n', encoding="utf-8"
     )
 
     index_file = tmp_path / "processed" / "index.pkl"
@@ -65,11 +65,13 @@ def test_index_and_search_end_to_end(
 def test_index_handles_unreadable_utf8_files_gracefully(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Corrupt binary files with .py/.md extensions are skipped without crashing."""
+    """Corrupt .py/.md files are skipped without crashing."""
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
     (raw_dir / "broken.py").write_bytes(b"\xff\xfe\x00\x80invalid utf8")
-    (raw_dir / "valid.md").write_text("# Valid\n\nContent.\n", encoding="utf-8")
+    (raw_dir / "valid.md").write_text(
+        "# Valid\n\nContent.\n", encoding="utf-8"
+    )
 
     index_file = tmp_path / "processed" / "index.pkl"
     index(max_chunk_size=500, raw_dir=str(raw_dir), index_path=str(index_file))
@@ -101,7 +103,7 @@ def test_index_invalid_inputs_print_error_without_traceback(
 def test_search_degenerate_inputs_do_not_crash(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Missing index, empty query, numeric query, and k<=0 never raise exceptions."""
+    """Missing index, empty or numeric query and k<=0 never raise."""
     missing_idx = tmp_path / "missing.pkl"
     search(query="openai", k=5, index_path=str(missing_idx))
     err = capsys.readouterr().err
@@ -133,7 +135,7 @@ def test_search_degenerate_inputs_do_not_crash(
 def test_fixture_file_index_and_search(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Indexing and searching our custom fixture file returns the right ranges."""
+    """Indexing and searching the custom fixture file returns a range."""
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
     shutil.copy(FIXTURE, raw_dir / "sample_cli.py")

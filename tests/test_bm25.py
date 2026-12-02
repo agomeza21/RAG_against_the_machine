@@ -99,9 +99,12 @@ def test_study_guide_mini_corpus_ranking_and_scores() -> None:
     results = index.search("start openai server", k=3)
     assert results == [chunk_a, chunk_c, chunk_b]
 
-    assert manual_bm25_score(index, "start openai server", 0) == pytest.approx(1.787, abs=1e-3)
-    assert manual_bm25_score(index, "start openai server", 1) == pytest.approx(0.470, abs=1e-3)
-    assert manual_bm25_score(index, "start openai server", 2) == pytest.approx(0.508, abs=1e-3)
+    assert manual_bm25_score(index, "start openai server", 0) == pytest.approx(
+        1.787, abs=1e-3)
+    assert manual_bm25_score(index, "start openai server", 1) == pytest.approx(
+        0.470, abs=1e-3)
+    assert manual_bm25_score(index, "start openai server", 2) == pytest.approx(
+        0.508, abs=1e-3)
 
 
 def test_rare_term_beats_common_term() -> None:
@@ -118,7 +121,8 @@ def test_rare_term_beats_common_term() -> None:
 
 
 def test_shorter_chunk_beats_longer_chunk_with_same_match() -> None:
-    """With b > 0, a concise chunk outranks a bloated one for the same match."""
+    """With b > 0, a concise chunk outranks a bloated one for the same
+    match."""
     short_chunk = make_chunk("lora configuration", "short.md")
     long_chunk = make_chunk(
         "lora " + "unrelated filler words " * 20, "long.md"
@@ -190,7 +194,8 @@ def test_fixture_file_retrieval() -> None:
 def test_random_corpus_invariants() -> None:
     """Randomly generated chunks index and search without errors."""
     rng = random.Random(1234)
-    vocab = ["vllm", "openai", "lora", "cache", "server", "model", "token", "gpu"]
+    vocab = ["vllm", "openai", "lora", "cache", "server", "model", "token",
+             "gpu"]
     chunks = []
     for i in range(50):
         words = [rng.choice(vocab) for _ in range(rng.randint(3, 25))]
@@ -209,7 +214,8 @@ def test_random_corpus_invariants() -> None:
 
 @pytest.mark.skipif(not CORPUS.exists(), reason="data/raw not available")
 def test_real_vllm_corpus_subset_indexes_and_retrieves(tmp_path: Path) -> None:
-    """Chunking, indexing, saving, loading, and searching real vLLM files works."""
+    """Chunking, indexing, saving, loading, and searching real vLLM files
+    works."""
     chunks: list[Chunk] = []
     md_files = sorted(CORPUS.rglob("*.md"))[:40]
     py_files = sorted(CORPUS.rglob("*.py"))[:40]

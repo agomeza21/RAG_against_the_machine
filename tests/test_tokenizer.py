@@ -112,7 +112,8 @@ def test_random_documents_keep_all_invariants() -> None:
 
 @pytest.mark.skipif(not CORPUS.exists(), reason="data/raw not available")
 def test_every_file_of_the_corpus() -> None:
-    """Real vLLM .md and .py files tokenize without errors or invalid tokens."""
+    """Real vLLM .md and .py files tokenize without errors or invalid
+    tokens."""
     checked = 0
     for pattern in ("*.md", "*.py"):
         for path in sorted(CORPUS.rglob(pattern)):

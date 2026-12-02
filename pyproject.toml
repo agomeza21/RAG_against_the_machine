@@ -15,10 +15,11 @@ dev = [
     "flake8>=7.4.1",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "types-tqdm>=4.70.0.20261201",
 ]
 
 [tool.mypy]
-exclude = ['^\.venv/', '^data/', '^scratch/']
+exclude = ['^\.venv/', '^data/', '^scratch/', '^tests/sample_']
 
 [[tool.mypy.overrides]]
 module = ["fire.*"]
