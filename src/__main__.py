@@ -1,3 +1,4 @@
+import os
 import sys
 import fire
 from tqdm import tqdm
@@ -33,7 +34,7 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
         except (UnicodeDecodeError, OSError):
             continue
 
-        file_path_str = path.as_posix()
+        file_path_str = Path(os.path.relpath(path)).as_posix()
         chunks.extend(chunk_file(text, file_path_str, max_chunk_size))
 
     bm25 = BM25Index()
@@ -47,7 +48,11 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
 def search(query: str, k: int = 5,
            index_path: str = "data/processed/index.pkl") -> None:
     query_str = str(query).strip()
-    if not query_str or k <= 0:
+    if not query_str:
+        print("Error: query must not be empty.", file=sys.stderr)
+        return
+    if k <= 0:
+        print(f"Error: k must be positive, got {k}", file=sys.stderr)
         return
 
     idx_file = Path(index_path)

@@ -6,6 +6,8 @@ import pytest
 from src.__main__ import index, search
 from src.chunking import chunk_file
 
+from src.bm25 import BM25Index
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = REPO_ROOT / "tests" / "sample_cli.py"
 CORPUS = REPO_ROOT / "data" / "raw" / "vllm-0.10.1"
@@ -103,7 +105,7 @@ def test_index_invalid_inputs_print_error_without_traceback(
 def test_search_degenerate_inputs_do_not_crash(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Missing index, empty or numeric query and k<=0 never raise."""
+    """Missing index, empty or numeric query and k<=0 print to stderr."""
     missing_idx = tmp_path / "missing.pkl"
     search(query="openai", k=5, index_path=str(missing_idx))
     err = capsys.readouterr().err
@@ -117,10 +119,16 @@ def test_search_degenerate_inputs_do_not_crash(
     capsys.readouterr()
 
     search(query="", k=5, index_path=str(idx_file))
+    assert "query must not be empty" in capsys.readouterr().err
+
     search(query="   ", k=5, index_path=str(idx_file))
+    assert "query must not be empty" in capsys.readouterr().err
+
     search(query="port", k=0, index_path=str(idx_file))
+    assert "k must be positive" in capsys.readouterr().err
+
     search(query="port", k=-2, index_path=str(idx_file))
-    assert capsys.readouterr().out == ""
+    assert "k must be positive" in capsys.readouterr().err
 
     search(query=8000, k=1, index_path=str(idx_file))  # type: ignore[arg-type]
     out_num = capsys.readouterr().out
@@ -172,3 +180,24 @@ def test_index_and_search_on_real_corpus_subset(
     for line in lines:
         assert "docs/getting_started/" in line
         assert "[" in line and line.endswith("]")
+
+
+def test_index_normalizes_absolute_raw_dir_to_relative_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Passing an absolute raw_dir stores paths relative to CWD."""
+    monkeypatch.chdir(tmp_path)
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    (raw_dir / "notes.txt").write_text("hello world\n", encoding="utf-8")
+
+    idx_file = tmp_path / "index.pkl"
+    index(
+        max_chunk_size=500,
+        raw_dir=str(raw_dir.resolve()),
+        index_path=str(idx_file),
+    )
+
+    bm25 = BM25Index.load(idx_file)
+    assert len(bm25.chunks) == 1
+    assert bm25.chunks[0].file_path == "data/raw/notes.txt"
