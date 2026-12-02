@@ -157,6 +157,25 @@ def test_entire_class_stays_in_single_block() -> None:
     assert blocks[0] == code
 
 
+def test_multiple_statements_on_same_line() -> None:
+    """Two statements on one line do not create empty blocks or IndexError."""
+    code = (
+        "import os; import sys\n"
+        "x = 1; y = 2\n"
+        "\n"
+        "def foo():\n"
+        "    return x + y\n"
+    )
+    blocks = get_blocks_text(code)
+    assert len(blocks) == 3
+    assert blocks[0] == "import os; import sys\n"
+    assert blocks[1] == "x = 1; y = 2\n\n"
+    assert blocks[2] == "def foo():\n    return x + y\n"
+
+    chunks = chunk_python(code, FILE_PATH, max_size=30)
+    assert_valid_chunks(code, chunks, max_size=30)
+
+
 # ---------------------------------------------------------------------------
 # Trivial and degenerate inputs for chunk_python
 # ---------------------------------------------------------------------------

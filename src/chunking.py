@@ -251,7 +251,7 @@ def _group_into_python_blocks(
     if not tree.body:
         return [parsed_lines]
 
-    cut_index = []
+    cut_index: list[int] = []
     for node in tree.body:
         if hasattr(node, "decorator_list") and node.decorator_list:
             initial_index = node.decorator_list[0].lineno - 1
@@ -261,9 +261,12 @@ def _group_into_python_blocks(
         while (initial_index > 0 and
                parsed_lines[initial_index - 1][2].lstrip().startswith("#")):
             initial_index -= 1
-        cut_index.append(initial_index)
 
-    cut_index[0] = 0
+        if not cut_index:
+            cut_index.append(0)
+        elif initial_index > cut_index[-1]:
+            cut_index.append(initial_index)
+
     blocks = []
     for i in range(len(cut_index)):
         start = cut_index[i]
@@ -272,6 +275,7 @@ def _group_into_python_blocks(
         else:
             end = len(parsed_lines)
         blocks.append(parsed_lines[start:end])
+
     return blocks
 
 
