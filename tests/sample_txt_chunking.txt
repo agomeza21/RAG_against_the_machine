@@ -1,0 +1,17 @@
+# Build options
+option(VLLM_BUILD_TESTS "Build the tests" ON)
+option(VLLM_USE_CUDA "Enable CUDA kernels" ON)
+
+# Find packages
+find_package(Python REQUIRED COMPONENTS Interpreter Development)
+find_package(Torch REQUIRED)
+
+# Compiler flags
+#
+# The flags below only apply to the main library.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3")
+
+## Targets
+add_library(vllm_ext SHARED csrc/ext.cpp)
+target_link_libraries(vllm_ext PRIVATE torch)
