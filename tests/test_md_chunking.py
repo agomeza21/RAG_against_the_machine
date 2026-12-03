@@ -163,6 +163,30 @@ def test_hash_inside_code_block_is_not_a_heading() -> None:
     assert chunks[1].text.startswith("# Second")
 
 
+def test_tilde_and_four_backtick_fences_ignore_inner_hashes() -> None:
+    """Fences opened with ~~~ or ```` only close with a matching fence."""
+    text = (
+        "# Title\n\n"
+        "````markdown\n"
+        "```python\n"
+        "# comment inside nested fence\n"
+        "```\n"
+        "# still inside four-backtick block\n"
+        "````\n\n"
+        "~~~\n"
+        "# comment inside tilde block\n"
+        "~~~\n\n"
+        "# Second\n\ntext\n"
+    )
+    chunks = chunk_markdown(text, FILE_PATH, 150)
+    assert_valid_chunks(text, chunks, 150)
+    assert len(chunks) == 2
+    assert "# comment inside nested fence" in chunks[0].text
+    assert "# still inside four-backtick block" in chunks[0].text
+    assert "# comment inside tilde block" in chunks[0].text
+    assert chunks[1].text.startswith("# Second")
+
+
 def test_unclosed_code_fence_does_not_crash() -> None:
     """An opening fence without a closing one swallows the rest safely."""
     text = "# A\n\n```\n# looks like a heading\n\nmore\n" * 3

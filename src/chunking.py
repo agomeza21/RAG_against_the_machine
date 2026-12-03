@@ -34,18 +34,24 @@ def _parse_lines(text: str) -> list[ParsedLine]:
         lines[-1] = lines[-1][:-1]
 
     current_offset = 0
-    in_code_block = False
+    fence: str | None = None
     result: list[ParsedLine] = []
 
     for line in lines:
         start = current_offset
         end = current_offset + len(line)
 
-        if line.lstrip().startswith("```"):
-            in_code_block = not in_code_block
+        stripped = line.lstrip()
+        if fence is None:
+            fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
+            if fence_match:
+                fence = fence_match.group(1)
+        elif (stripped.startswith(fence) and
+              stripped.rstrip().strip(fence[0]) == ""):
+            fence = None
 
         title_level = None
-        if not in_code_block:
+        if fence is None:
             coincidence = re.match(r"^(#{1,6}) ", line)
             if coincidence:
                 title_level = len(coincidence.group(1))
