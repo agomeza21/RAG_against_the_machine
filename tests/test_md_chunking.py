@@ -289,7 +289,7 @@ def test_parse_lines_offsets_are_contiguous() -> None:
 # Broad sweeps: fixture file, random documents, the real corpus
 # ---------------------------------------------------------------------------
 
-@pytest.mark.skipif(not FIXTURE.exists(), reason="tests/test_chunking.md")
+@pytest.mark.skipif(not FIXTURE.exists(), reason="tests/sample_md_chunking.md")
 @pytest.mark.parametrize("max_size", [1, 2, 5, 10, 20, 50, 100, 500, 2000])
 def test_fixture_file_for_many_max_sizes(max_size: int) -> None:
     """The hand-written fixture satisfies the invariants at any size."""
