@@ -51,8 +51,8 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
         print(f"Error: {exc}", file=sys.stderr)
         return
 
-    print(f"Indexed {len(chunks)} chunks from {len(files)} "
-          f"files into {index_path}.")
+    print(f"Ingestion complete! Indexed {len(chunks)} chunks from "
+          f"{len(files)} files into {index_path}.")
 
 
 def search(query: str, k: int = 5,

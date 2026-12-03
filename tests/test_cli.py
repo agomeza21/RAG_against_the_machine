@@ -56,7 +56,7 @@ def test_index_and_search_end_to_end(
 
     out_index = capsys.readouterr().out
     assert index_file.exists()
-    assert "Indexed 2 chunks from 2 files" in out_index
+    assert "Ingestion complete! Indexed 2 chunks from 2 files" in out_index
 
     search(query="OpenAI server", k=2, index_path=str(index_file))
     out_search = capsys.readouterr().out.strip().splitlines()
