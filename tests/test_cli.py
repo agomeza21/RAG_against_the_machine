@@ -101,6 +101,17 @@ def test_index_invalid_inputs_print_error_without_traceback(
     err2 = capsys.readouterr().err
     assert "does not exist" in err2
 
+    empty_dir = tmp_path / "empty_raw"
+    empty_dir.mkdir()
+    index(
+        max_chunk_size=500,
+        raw_dir=str(empty_dir),
+        index_path=str(index_file),
+    )
+    err3 = capsys.readouterr().err
+    assert "no indexable files" in err3
+    assert not index_file.exists()
+
 
 def test_search_degenerate_inputs_do_not_crash(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -133,6 +144,9 @@ def test_search_degenerate_inputs_do_not_crash(
     search(query=8000, k=1, index_path=str(idx_file))  # type: ignore[arg-type]
     out_num = capsys.readouterr().out
     assert "doc.md [0:" in out_num
+
+    search(query="nonexistentwordxyz", k=5, index_path=str(idx_file))
+    assert "No matching results found" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------

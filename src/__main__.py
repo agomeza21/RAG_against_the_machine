@@ -1,6 +1,7 @@
 import os
 import sys
 import fire
+import pickle
 from tqdm import tqdm
 from pathlib import Path
 from src.models import Chunk
@@ -27,6 +28,11 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
             files.append(p)
     files.sort()
 
+    if not files:
+        print(f"Error: no indexable files (.md, .py, .txt) found in "
+              f"'{raw_dir}'.", file=sys.stderr)
+        return
+
     chunks: list[Chunk] = []
     for path in tqdm(files, desc="Chunking"):
         try:
@@ -39,7 +45,11 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
 
     bm25 = BM25Index()
     bm25.build(chunks)
-    bm25.save(Path(index_path))
+    try:
+        bm25.save(Path(index_path))
+    except OSError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return
 
     print(f"Indexed {len(chunks)} chunks from {len(files)} "
           f"files into {index_path}.")
@@ -63,11 +73,17 @@ def search(query: str, k: int = 5,
 
     try:
         bm25 = BM25Index.load(idx_file)
-    except Exception as exc:
-        print(f"Error loading index: {exc}", file=sys.stderr)
+    except (OSError, pickle.UnpicklingError, EOFError, AttributeError,
+            ValueError) as exc:
+        print(f"Error loading index: {exc}. Run 'index' to rebuild it.",
+              file=sys.stderr)
         return
 
     results = bm25.search(query_str, k=k)
+    if not results:
+        print("Error: No matching results found.", file=sys.stderr)
+        return
+
     for result in results:
         print(f"{result.file_path} [{result.first_character_index}:"
               f"{result.last_character_index}]")
