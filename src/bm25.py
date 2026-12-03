@@ -7,6 +7,15 @@ from collections import Counter
 from src.tokenizer import tokenize
 
 
+STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does",
+    "for", "from", "how", "i", "if", "in", "into", "is", "it", "its", "of",
+    "on", "or", "should", "that", "the", "their", "there", "these", "this",
+    "to", "use", "used", "using", "was", "we", "what", "when", "where",
+    "which", "who", "why", "will", "with", "would", "you", "your",
+})
+
+
 class BM25Index:
     def __init__(self, k1: float = 1.5, b: float = 0.75) -> None:
         self.k1 = k1
@@ -42,6 +51,12 @@ class BM25Index:
             return []
 
         query_tokens = tokenize(query)
+        filtered: list[str] = []
+        for token in query_tokens:
+            if token not in STOPWORDS:
+                filtered.append(token)
+        if filtered:
+            query_tokens = filtered
         if not query_tokens:
             return []
 
