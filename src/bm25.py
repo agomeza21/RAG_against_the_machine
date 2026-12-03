@@ -46,7 +46,8 @@ class BM25Index:
         else:
             self.avgdl = 0.0
 
-    def search(self, query: str, k: int = 5) -> list[Chunk]:
+    def search_with_scores(self, query: str, k: int = 5
+                           ) -> list[tuple[Chunk, float]]:
         if k <= 0 or self.N == 0 or self.avgdl == 0:
             return []
 
@@ -78,9 +79,18 @@ class BM25Index:
 
         ranked_ids = sorted(scores, key=scores.__getitem__, reverse=True)
 
-        results: list[Chunk] = []
+        results: list[tuple[Chunk, float]] = []
         for chunk_id in ranked_ids[:k]:
-            results.append(self.chunks[chunk_id])
+            results.append((self.chunks[chunk_id], scores[chunk_id]))
+
+        return results
+
+    def search(self, query: str, k: int = 5) -> list[Chunk]:
+        scores = self.search_with_scores(query, k=k)
+
+        results: list[Chunk] = []
+        for chunk, _ in scores:
+            results.append(chunk)
 
         return results
 

@@ -1,4 +1,3 @@
-import math
 import random
 from pathlib import Path
 
@@ -7,7 +6,6 @@ import pytest
 from src.bm25 import BM25Index
 from src.chunking import chunk_markdown, chunk_python
 from src.models import Chunk
-from src.tokenizer import tokenize
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = REPO_ROOT / "tests" / "sample_bm25.md"
@@ -22,26 +20,6 @@ def make_chunk(text: str, file_path: str = "doc.md") -> Chunk:
         last_character_index=len(text),
         text=text,
     )
-
-
-def manual_bm25_score(index: BM25Index, query: str, chunk_id: int) -> float:
-    """Reference BM25 score calculation for a single chunk."""
-    score = 0.0
-    chunk_tokens = tokenize(index.chunks[chunk_id].text)
-    chunk_len = len(chunk_tokens)
-    for token in tokenize(query):
-        postings = index.inverted_index.get(token)
-        if not postings or chunk_id not in postings:
-            continue
-        tf = postings[chunk_id]
-        df = len(postings)
-        idf = math.log(1 + (index.N - df + 0.5) / (df + 0.5))
-        num = tf * (index.k1 + 1)
-        den = tf + index.k1 * (
-            1 - index.b + index.b * (chunk_len / index.avgdl)
-        )
-        score += idf * (num / den)
-    return score
 
 
 # ---------------------------------------------------------------------------
@@ -99,12 +77,10 @@ def test_study_guide_mini_corpus_ranking_and_scores() -> None:
     results = index.search("start openai server", k=3)
     assert results == [chunk_a, chunk_c, chunk_b]
 
-    assert manual_bm25_score(index, "start openai server", 0) == pytest.approx(
-        1.787, abs=1e-3)
-    assert manual_bm25_score(index, "start openai server", 1) == pytest.approx(
-        0.470, abs=1e-3)
-    assert manual_bm25_score(index, "start openai server", 2) == pytest.approx(
-        0.508, abs=1e-3)
+    scored = index.search_with_scores("start openai server", k=3)
+    assert scored[0][1] == pytest.approx(1.787, abs=1e-3)
+    assert scored[1][1] == pytest.approx(0.508, abs=1e-3)
+    assert scored[2][1] == pytest.approx(0.470, abs=1e-3)
 
 
 def test_rare_term_beats_common_term() -> None:
