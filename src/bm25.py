@@ -1,5 +1,6 @@
 import math
 import pickle
+from tqdm import tqdm
 from pathlib import Path
 from src.models import Chunk
 from collections import Counter
@@ -16,13 +17,15 @@ class BM25Index:
         self.avgdl: float = 0.0
         self.inverted_index: dict[str, dict[int, int]] = {}
 
-    def build(self, chunks: list[Chunk]) -> None:
+    def build(self, chunks: list[Chunk], show_progress: bool = True) -> None:
         self.chunks = chunks
         self.N = len(chunks)
         self.chunk_lengths = []
         self.inverted_index = {}
 
-        for chunk_id, chunk in enumerate(chunks):
+        iterator = tqdm(chunks, desc="Tokenizing", disable=not show_progress)
+
+        for chunk_id, chunk in enumerate(iterator):
             tokens = tokenize(chunk.text)
             self.chunk_lengths.append(len(tokens))
             counts = Counter(tokens)
