@@ -3,10 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from src.__main__ import index, search
+from src.__main__ import index, search, evaluate, search_dataset
 from src.chunking import chunk_file
-
 from src.bm25 import BM25Index
+from src.models import (AnsweredQuestion, MinimalSource, RagDataset,
+                        StudentSearchResults, UnansweredQuestion)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = REPO_ROOT / "tests" / "sample_cli.py"
@@ -215,3 +216,126 @@ def test_index_normalizes_absolute_raw_dir_to_relative_paths(
     bm25 = BM25Index.load(idx_file)
     assert len(bm25.chunks) == 1
     assert bm25.chunks[0].file_path == "data/raw/notes.txt"
+
+
+# ---------------------------------------------------------------------------
+# CLI: search_dataset and evaluate commands
+# ---------------------------------------------------------------------------
+
+def test_search_dataset_and_evaluate_end_to_end(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """search_dataset writes StudentSearchResults and evaluate scores it."""
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    md_file = raw_dir / "guide.md"
+    md_text = "# OpenAI Server\n\nStart with vllm serve.\n"
+    md_file.write_text(md_text, encoding="utf-8")
+
+    idx_file = tmp_path / "processed" / "index.pkl"
+    index(max_chunk_size=500, raw_dir=str(raw_dir), index_path=str(idx_file))
+    capsys.readouterr()
+
+    # After index(), chunks store paths relative to CWD; read stored path
+    bm25 = BM25Index.load(idx_file)
+    stored_path = bm25.chunks[0].file_path
+
+    dataset_file = tmp_path / "dataset_docs.json"
+    dataset = RagDataset(
+        rag_questions=[
+            AnsweredQuestion(
+                question_id="q1",
+                question="How to start the OpenAI server?",
+                sources=[
+                    MinimalSource(
+                        file_path=stored_path,
+                        first_character_index=0,
+                        last_character_index=len(md_text),
+                    )
+                ],
+                answer="Run vllm serve.",
+            )
+        ]
+    )
+    dataset_file.write_text(dataset.model_dump_json(indent=2),
+                            encoding="utf-8")
+
+    out_dir = tmp_path / "output" / "search_results"
+    search_dataset(
+        dataset_path=str(dataset_file),
+        k=5,
+        save_directory=str(out_dir),
+        index_path=str(idx_file),
+    )
+    out_msg = capsys.readouterr().out
+    saved_json = out_dir / "dataset_docs.json"
+    assert saved_json.exists()
+    assert "Saved student_search_results" in out_msg
+
+    parsed = StudentSearchResults.model_validate_json(
+        saved_json.read_text(encoding="utf-8")
+    )
+    assert parsed.k == 5
+    assert len(parsed.search_results) == 1
+
+    evaluate(
+        student_search_results_path=str(saved_json),
+        dataset_path=str(dataset_file),
+    )
+    eval_out = capsys.readouterr().out
+    assert "Recall@1: 1.000 (100.0%)" in eval_out
+    assert "Recall@5: 1.000 (100.0%)" in eval_out
+
+
+def test_search_dataset_and_evaluate_degenerate_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Missing files, malformed JSON, k<=0, and unanswered datasets fail
+    cleanly."""
+    search_dataset(
+        dataset_path=str(tmp_path / "missing.json"),
+        k=5,
+        save_directory=str(tmp_path / "out"),
+    )
+    assert "does not exist" in capsys.readouterr().err
+
+    broken_json = tmp_path / "broken.json"
+    broken_json.write_text("{not valid json", encoding="utf-8")
+    search_dataset(
+        dataset_path=str(broken_json),
+        k=5,
+        save_directory=str(tmp_path / "out"),
+    )
+    assert "Error loading dataset" in capsys.readouterr().err
+
+    search_dataset(
+        dataset_path=str(broken_json),
+        k=0,
+        save_directory=str(tmp_path / "out"),
+    )
+    assert "k must be positive" in capsys.readouterr().err
+
+    evaluate(
+        student_search_results_path=str(tmp_path / "no_results.json"),
+        dataset_path=str(broken_json),
+    )
+    assert "does not exist" in capsys.readouterr().err
+
+    # Unanswered dataset passed to evaluate should report an error cleanly
+    unanswered_file = tmp_path / "unanswered.json"
+    unanswered_ds = RagDataset(
+        rag_questions=[UnansweredQuestion(question_id="q1", question="Hi?")]
+    )
+    unanswered_file.write_text(
+        unanswered_ds.model_dump_json(), encoding="utf-8"
+    )
+    valid_results_file = tmp_path / "res.json"
+    valid_results = StudentSearchResults(search_results=[], k=5)
+    valid_results_file.write_text(
+        valid_results.model_dump_json(), encoding="utf-8"
+    )
+    evaluate(
+        student_search_results_path=str(valid_results_file),
+        dataset_path=str(unanswered_file),
+    )
+    assert "no answered questions" in capsys.readouterr().err
