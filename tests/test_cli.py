@@ -4,10 +4,13 @@ from pathlib import Path
 import pytest
 
 from src.__main__ import index, search, evaluate, search_dataset
+from src.__main__ import answer, answer_dataset
+import src.__main__ as cli_module
 from src.chunking import chunk_file
 from src.bm25 import BM25Index
 from src.models import (AnsweredQuestion, MinimalSource, RagDataset,
-                        StudentSearchResults, UnansweredQuestion)
+                        StudentSearchResults, UnansweredQuestion,
+                        MinimalSearchResults, StudentSearchResultsAndAnswer)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = REPO_ROOT / "tests" / "sample_cli.py"
@@ -339,3 +342,106 @@ def test_search_dataset_and_evaluate_degenerate_inputs(
         dataset_path=str(unanswered_file),
     )
     assert "no answered questions" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# CLI: answer and answer_dataset commands
+# ---------------------------------------------------------------------------
+
+class _StubGenerator:
+    def __init__(self, model_name: str = "Qwen/Qwen3-0.6B") -> None:
+        self.model_name = model_name
+
+    def generate_answer(
+        self, question: str, sources: list[MinimalSource]
+    ) -> str:
+        return f"Answer to '{question}' using {len(sources)} source(s)."
+
+
+def test_answer_and_answer_dataset_end_to_end(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """answer prints response and answer_dataset writes validated JSON."""
+    monkeypatch.setattr(cli_module, "AnswerGenerator", _StubGenerator)
+
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    (raw_dir / "guide.md").write_text(
+        "# OpenAI Server\n\nLaunch with vllm serve.\n", encoding="utf-8"
+    )
+    idx_file = tmp_path / "processed" / "index.pkl"
+    index(max_chunk_size=500, raw_dir=str(raw_dir), index_path=str(idx_file))
+    capsys.readouterr()
+
+    answer(query="OpenAI server", k=2, index_path=str(idx_file))
+    out_ans = capsys.readouterr().out.strip()
+    assert "Answer to 'OpenAI server' using 1 source(s)." == out_ans
+
+    bm25 = BM25Index.load(idx_file)
+    stored_path = bm25.chunks[0].file_path
+    sr_file = tmp_path / "search_results.json"
+    sr_payload = StudentSearchResults(
+        search_results=[
+            MinimalSearchResults(
+                question_id="q1",
+                question="How to launch?",
+                retrieved_sources=[
+                    MinimalSource(
+                        file_path=stored_path,
+                        first_character_index=0,
+                        last_character_index=20,
+                    )
+                ],
+            )
+        ],
+        k=2,
+    )
+    sr_file.write_text(sr_payload.model_dump_json(indent=2), encoding="utf-8")
+
+    out_dir = tmp_path / "answers_out"
+    answer_dataset(
+        student_search_results_path=str(sr_file),
+        save_directory=str(out_dir),
+    )
+    msg = capsys.readouterr().out
+    saved = out_dir / "search_results.json"
+    assert saved.exists()
+    assert "Saved student_search_results_and_answer" in msg
+
+    parsed = StudentSearchResultsAndAnswer.model_validate_json(
+        saved.read_text(encoding="utf-8")
+    )
+    assert parsed.k == 2
+    assert len(parsed.search_results) == 1
+    assert "Answer to 'How to launch?'" in parsed.search_results[0].answer
+
+
+def test_answer_and_answer_dataset_degenerate_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Empty query, k<=0, missing index, and bad JSON fail without
+    traceback."""
+    answer(query="", k=5, index_path=str(tmp_path / "missing.pkl"))
+    assert "query must not be empty" in capsys.readouterr().err
+
+    answer(query="openai", k=0, index_path=str(tmp_path / "missing.pkl"))
+    assert "k must be positive" in capsys.readouterr().err
+
+    answer(query="openai", k=5, index_path=str(tmp_path / "missing.pkl"))
+    assert "not found" in capsys.readouterr().err
+
+    answer_dataset(
+        student_search_results_path=str(tmp_path / "no_such_file.json"),
+        save_directory=str(tmp_path / "out"),
+    )
+    assert "does not exist" in capsys.readouterr().err
+
+    broken = tmp_path / "broken.json"
+    broken.write_text("{broken", encoding="utf-8")
+    answer_dataset(
+        student_search_results_path=str(broken),
+        save_directory=str(tmp_path / "out"),
+    )
+    assert "Error loading search results" in capsys.readouterr().err
