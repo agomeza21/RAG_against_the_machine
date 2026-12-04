@@ -7,8 +7,9 @@ from pathlib import Path
 from src.bm25 import BM25Index
 from src.chunking import chunk_file
 from pydantic import ValidationError
+from src.evaluation import compute_recall_at_k
 from src.models import (Chunk, RagDataset, MinimalSearchResults,
-                        MinimalSource, StudentSearchResults)
+                        MinimalSource, StudentSearchResults, AnsweredQuestion)
 
 
 def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
@@ -154,9 +155,61 @@ def search_dataset(dataset_path: str, k: int = 10,
     print(f"Saved student_search_results to {out_file}")
 
 
+def evaluate(student_search_results_path: str, dataset_path: str) -> None:
+    results_file = Path(student_search_results_path)
+    if not results_file.exists() or not results_file.is_file():
+        print(f"Error: search results file '{student_search_results_path} "
+              f"does not exist.", file=sys.stderr)
+        return
+
+    dataset_file = Path(dataset_path)
+    if not dataset_file.exists() or not dataset_file.is_file():
+        print(f"Error: dataset file '{dataset_path}' does not exist.",
+              file=sys.stderr)
+        return
+
+    try:
+        with open(results_file, "r", encoding="utf-8") as f1:
+            student_results = StudentSearchResults.model_validate_json(
+                f1.read())
+        with open(dataset_file, "r", encoding="utf-8") as f2:
+            dataset = RagDataset.model_validate_json(f2.read())
+    except (OSError, ValidationError, ValueError) as exc:
+        print(f"Error loading evaluation files: {exc}", file=sys.stderr)
+        return
+
+    if student_results.k <= 0:
+        print(f"Error: invalid k={student_results.k} in search results.",
+              file=sys.stderr)
+        return
+
+    answered: list[AnsweredQuestion] = []
+    for q in dataset.rag_questions:
+        if isinstance(q, AnsweredQuestion) and q.sources:
+            answered.append(q)
+
+    if not answered:
+        print("Error: dataset contains no answered questions to evaluate.",
+              file=sys.stderr)
+        return
+
+    cutoffs: list[int] = []
+    for c in (1, 3, 5, 10):
+        if c <= student_results.k:
+            cutoffs.append(c)
+
+    if not cutoffs:
+        cutoffs = [student_results.k]
+
+    for c in cutoffs:
+        score = compute_recall_at_k(student_results, dataset, c)
+        print(f"Recall@{c}: {score:.3f} ({score * 100:.1f}%)")
+
+
 if __name__ == "__main__":
     fire.Fire({
         "index": index,
         "search": search,
         "search_dataset": search_dataset,
+        "evaluate": evaluate
     })
