@@ -7,9 +7,11 @@ from pathlib import Path
 from src.bm25 import BM25Index
 from src.chunking import chunk_file
 from pydantic import ValidationError
+from src.generator import AnswerGenerator
 from src.evaluation import compute_recall_at_k
 from src.models import (Chunk, RagDataset, MinimalSearchResults,
-                        MinimalSource, StudentSearchResults, AnsweredQuestion)
+                        MinimalSource, StudentSearchResults, AnsweredQuestion,
+                        MinimalAnswer, StudentSearchResultsAndAnswer)
 
 
 def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
@@ -206,10 +208,105 @@ def evaluate(student_search_results_path: str, dataset_path: str) -> None:
         print(f"Recall@{c}: {score:.3f} ({score * 100:.1f}%)")
 
 
+def answer(query: str, k: int = 5,
+           index_path: str = "data/processed/index.pkl",
+           model_name: str = "Qwen/Qwen3-0.6B") -> None:
+    query_str = str(query).strip()
+    if not query_str:
+        print("Error: query must not be empty.", file=sys.stderr)
+        return
+    if k <= 0:
+        print(f"Error: k must be positive, got {k}", file=sys.stderr)
+        return
+
+    idx_file = Path(index_path)
+    if not idx_file.exists():
+        print("Error: index file not found. Run 'index' first.",
+              file=sys.stderr)
+        return
+
+    try:
+        bm25 = BM25Index.load(idx_file)
+    except (OSError, pickle.UnpicklingError, EOFError, AttributeError,
+            ValueError) as exc:
+        print(f"Error loading index: {exc}. Run 'index' to rebuild it.",
+              file=sys.stderr)
+        return
+
+    chunks = bm25.search(query_str, k=k)
+    sources: list[MinimalSource] = []
+    for c in chunks:
+        sources.append(
+            MinimalSource(file_path=c.file_path,
+                          first_character_index=c.first_character_index,
+                          last_character_index=c.last_character_index))
+
+    try:
+        generator = AnswerGenerator(model_name=model_name)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"Error loading model '{model_name}': {exc}", file=sys.stderr)
+        return
+
+    response = generator.generate_answer(query_str, sources)
+    print(response)
+
+
+def answer_dataset(
+        student_search_results_path: str,
+        save_directory: str = "data/output/search_results_and_answer",
+        model_name: str = "Qwen/Qwen3-0.6B") -> None:
+    results_file = Path(student_search_results_path)
+    if not results_file.exists() or not results_file.is_file():
+        print(f"Error: search results file '{student_search_results_path}' "
+              f"does not exist.", file=sys.stderr)
+        return
+
+    try:
+        with open(results_file, "r", encoding="utf-8") as f:
+            student_results = StudentSearchResults.model_validate_json(
+                f.read())
+    except (OSError, ValidationError, ValueError) as exc:
+        print(f"Error loading search results: {exc}", file=sys.stderr)
+        return
+
+    try:
+        generator = AnswerGenerator(model_name=model_name)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"Error loading model '{model_name}': {exc}", file=sys.stderr)
+        return
+
+    answers_list: list[MinimalAnswer] = []
+    for item in tqdm(student_results.search_results,
+                     desc="Generating answers"):
+        ans = generator.generate_answer(item.question, item.retrieved_sources)
+        answers_list.append(
+            MinimalAnswer(question_id=item.question_id,
+                          question=item.question,
+                          retrieved_sources=item.retrieved_sources,
+                          answer=ans))
+
+    output = StudentSearchResultsAndAnswer(search_results=answers_list,
+                                           k=student_results.k)
+    save_dir = Path(save_directory)
+    out_file = save_dir / results_file.name
+
+    try:
+        save_dir.mkdir(parents=True, exist_ok=True)
+        with open(out_file, "w", encoding="utf-8") as f:
+            f.write(output.model_dump_json(indent=2))
+    except OSError as exc:
+        print(f"Error saving answers to '{out_file}': {exc}", file=sys.stderr)
+        return
+
+    print(f"Saved student_search_results_and_answer to {out_file}")
+
+
 if __name__ == "__main__":
     fire.Fire({
         "index": index,
         "search": search,
         "search_dataset": search_dataset,
-        "evaluate": evaluate
+        "evaluate": evaluate,
+        "answer": answer,
+        "answer_dataset": answer_dataset
     })

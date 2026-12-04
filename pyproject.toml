@@ -3,11 +3,13 @@ name = "rag-against-the-machine"
 version = "0.1.0"
 description = "BM25-based Retrieval-Augmented Generation (RAG) system over vLLM documentation and codebase"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.14"
 dependencies = [
     "fire>=0.7.1",
     "pydantic>=2.14.4",
+    "torch>=2.14.1",
     "tqdm>=4.70.1",
+    "transformers>=5.20.2",
 ]
 
 [dependency-groups]
