@@ -15,7 +15,7 @@ PY
   fi
 done
 
-for budget in 2000 1200; do
+for budget in 1200; do
   for ds in docs code; do
     echo
     echo "=== max_context_tokens=$budget | 5 preguntas de $ds"
