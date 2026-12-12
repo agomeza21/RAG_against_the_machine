@@ -24,3 +24,8 @@ data/raw/
 #scratch/
 #scripts/
 moulinette/
+moulinette
+report.txt
+report_llm.txt
+report_llm2.txt
+diagnose.txt
