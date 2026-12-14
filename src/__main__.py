@@ -210,7 +210,8 @@ def evaluate(student_search_results_path: str, dataset_path: str) -> None:
 
 def answer(query: str, k: int = 5,
            index_path: str = "data/processed/index.pkl",
-           model_name: str = "Qwen/Qwen3-0.6B") -> None:
+           model_name: str = "Qwen/Qwen3-0.6B",
+           max_context_tokens: int = 3000) -> None:
     query_str = str(query).strip()
     if not query_str:
         print("Error: query must not be empty.", file=sys.stderr)
@@ -242,7 +243,7 @@ def answer(query: str, k: int = 5,
                           last_character_index=c.last_character_index))
 
     try:
-        generator = AnswerGenerator(model_name=model_name)
+        generator = AnswerGenerator(model_name=model_name, max_context_tokens=max_context_tokens)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Error loading model '{model_name}': {exc}", file=sys.stderr)
         return
@@ -254,7 +255,8 @@ def answer(query: str, k: int = 5,
 def answer_dataset(
         student_search_results_path: str,
         save_directory: str = "data/output/search_results_and_answer",
-        model_name: str = "Qwen/Qwen3-0.6B") -> None:
+        model_name: str = "Qwen/Qwen3-0.6B",
+        max_context_tokens: int = 3000) -> None:
     results_file = Path(student_search_results_path)
     if not results_file.exists() or not results_file.is_file():
         print(f"Error: search results file '{student_search_results_path}' "
@@ -270,7 +272,7 @@ def answer_dataset(
         return
 
     try:
-        generator = AnswerGenerator(model_name=model_name)
+        generator = AnswerGenerator(model_name=model_name, max_context_tokens=max_context_tokens)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Error loading model '{model_name}': {exc}", file=sys.stderr)
         return

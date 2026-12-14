@@ -53,7 +53,7 @@ def _patch_hf(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(
         "src.generator.AutoModelForCausalLM.from_pretrained",
-        lambda name: _FakeModel(),
+        lambda name, **kwargs: _FakeModel(),
     )
 
 
