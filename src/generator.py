@@ -34,7 +34,8 @@ class AnswerGenerator:
         self.max_context_tokens = max_context_tokens
         self.max_new_tokens = max_new_tokens
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.float32)
+        self.model = AutoModelForCausalLM.from_pretrained(
+            model_name, dtype=torch.float32)
 
     def _format_messages(self, question: str, blocks: list[str]) -> str:
         context_str = "\n\n".join(blocks)

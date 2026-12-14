@@ -243,7 +243,8 @@ def answer(query: str, k: int = 5,
                           last_character_index=c.last_character_index))
 
     try:
-        generator = AnswerGenerator(model_name=model_name, max_context_tokens=max_context_tokens)
+        generator = AnswerGenerator(model_name=model_name,
+                                    max_context_tokens=max_context_tokens)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Error loading model '{model_name}': {exc}", file=sys.stderr)
         return
@@ -272,7 +273,8 @@ def answer_dataset(
         return
 
     try:
-        generator = AnswerGenerator(model_name=model_name, max_context_tokens=max_context_tokens)
+        generator = AnswerGenerator(model_name=model_name,
+                                    max_context_tokens=max_context_tokens)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Error loading model '{model_name}': {exc}", file=sys.stderr)
         return
