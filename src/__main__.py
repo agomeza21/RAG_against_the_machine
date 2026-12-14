@@ -7,6 +7,7 @@ from pathlib import Path
 from src.bm25 import BM25Index
 from src.chunking import chunk_file
 from pydantic import ValidationError
+from src.context import build_contexts
 from src.generator import AnswerGenerator
 from src.evaluation import compute_recall_at_k
 from src.models import (Chunk, RagDataset, MinimalSearchResults,
@@ -39,6 +40,7 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
         return
 
     chunks: list[Chunk] = []
+    contexts: list[str] = []
     for path in tqdm(files, desc="Chunking"):
         try:
             text = path.read_text(encoding="utf-8")
@@ -46,10 +48,14 @@ def index(max_chunk_size: int = 2000, raw_dir: str = "data/raw",
             continue
 
         file_path_str = Path(os.path.relpath(path)).as_posix()
-        chunks.extend(chunk_file(text, file_path_str, max_chunk_size))
+        file_chunks = chunk_file(text, file_path_str, max_chunk_size)
+        chunks.extend(file_chunks)
+        contexts.extend(build_contexts(
+            file_path_str, text,
+            [c.first_character_index for c in file_chunks]))
 
     bm25 = BM25Index()
-    bm25.build(chunks)
+    bm25.build(chunks, contexts)
     try:
         bm25.save(Path(index_path))
     except OSError as exc:

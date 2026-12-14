@@ -26,7 +26,11 @@ class BM25Index:
         self.avgdl: float = 0.0
         self.inverted_index: dict[str, dict[int, int]] = {}
 
-    def build(self, chunks: list[Chunk], show_progress: bool = True) -> None:
+    def build(self, chunks: list[Chunk],
+              contexts: list[str] | None = None,
+              show_progress: bool = True) -> None:
+        if contexts is not None and len(contexts) != len(chunks):
+            raise ValueError("contexts must have one entry per chunk")
         self.chunks = chunks
         self.N = len(chunks)
         self.chunk_lengths = []
@@ -35,7 +39,8 @@ class BM25Index:
         iterator = tqdm(chunks, desc="Tokenizing", disable=not show_progress)
 
         for chunk_id, chunk in enumerate(iterator):
-            tokens = tokenize(chunk.text)
+            prefix = contexts[chunk_id] if contexts is not None else ""
+            tokens = tokenize(prefix + chunk.text)
             self.chunk_lengths.append(len(tokens))
             counts = Counter(tokens)
             for token, freq in counts.items():

@@ -44,7 +44,7 @@ def test_splits_camel_case_and_acronyms() -> None:
     """camelCase and PascalCase emit subwords and the full lowercase token."""
     assert tokenize("maxModelLen") == ["max", "model", "len", "maxmodellen"]
     assert tokenize("OpenAIServingChat") == [
-        "open", "ai", "serving", "chat", "openaiservingchat"
+        "open", "ai", "serv", "chat", "openaiservingchat"
     ]
     assert tokenize("HTTPServer2") == ["http", "server2", "httpserver2"]
 
@@ -53,7 +53,7 @@ def test_splits_snake_case_and_keeps_full_identifier() -> None:
     """snake_case identifiers emit both subwords and the full token."""
     tokens = tokenize("enable_prefix_caching")
     assert tokens == [
-        "enable", "prefix", "caching", "enable_prefix_caching"
+        "enable", "prefix", "cach", "enable_prefix_cach"
     ]
 
 
@@ -88,8 +88,8 @@ def test_fixture_file() -> None:
     tokens = tokenize(text)
     assert_valid_tokens(tokens)
     for expected in [
-        "open", "ai", "serving", "chat", "openaiservingchat",
-        "enable_prefix_caching", "enable", "prefix", "caching",
+        "open", "ai", "serv", "chat", "openaiservingchat",
+        "enable_prefix_cach", "enable", "prefix", "cach",
         "async", "llm", "engine", "asyncllmengine",
         "max_model_len", "4096", "http", "server2", "httpserver2", "__init__",
     ]:

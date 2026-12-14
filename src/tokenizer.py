@@ -7,6 +7,15 @@ def _split_camel_case(word: str) -> list[str]:
     return spaced.lower().split()
 
 
+def stem(token: str) -> str:
+    if len(token) > 4 and token.endswith("ies"):
+        return token[:-3] + "y"
+    for suffix in ("ing", "ed", "es", "s"):
+        if len(token) > len(suffix) + 2 and token.endswith(suffix):
+            return token[:-len(suffix)]
+    return token
+
+
 def tokenize(text: str) -> list[str]:
     extra_tokens: list[str] = []
 
@@ -22,4 +31,5 @@ def tokenize(text: str) -> list[str]:
     text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text)
     text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
     text = text.lower()
-    return re.findall(r"[a-z0-9]+", text) + extra_tokens
+    tokens = re.findall(r"[a-z0-9]+", text) + extra_tokens
+    return [stem(token) for token in tokens]
